@@ -1,0 +1,77 @@
+from datetime import datetime
+
+from sqlalchemy import (
+    BigInteger,
+    Boolean,
+    DateTime,
+    ForeignKey,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+    func,
+)
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
+
+
+class Base(DeclarativeBase):
+    pass
+
+
+class Group(Base):
+    __tablename__ = "groups"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    telegram_id: Mapped[int] = mapped_column(BigInteger, unique=True, nullable=False)
+    title: Mapped[str] = mapped_column(String(255), nullable=False)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+    persona: Mapped["Persona"] = relationship(back_populates="group", uselist=False)
+    messages: Mapped[list["Message"]] = relationship(back_populates="group")
+
+
+class Persona(Base):
+    __tablename__ = "personas"
+    __table_args__ = (UniqueConstraint("group_id"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    group_id: Mapped[int] = mapped_column(ForeignKey("groups.id"), nullable=False)
+    name: Mapped[str] = mapped_column(String(100), nullable=False)
+    bio: Mapped[str] = mapped_column(Text, nullable=False)
+    personality: Mapped[str] = mapped_column(Text, nullable=False)
+    language_style: Mapped[str] = mapped_column(Text, nullable=False)
+    auto_message_enabled: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    auto_message_interval_min: Mapped[int] = mapped_column(Integer, default=45, nullable=False)
+    auto_message_interval_max: Mapped[int] = mapped_column(Integer, default=180, nullable=False)
+    context_window: Mapped[int] = mapped_column(Integer, default=30, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        onupdate=func.now(),
+        nullable=False,
+    )
+
+    group: Mapped["Group"] = relationship(back_populates="persona")
+
+
+class Message(Base):
+    __tablename__ = "messages"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    group_id: Mapped[int] = mapped_column(ForeignKey("groups.id"), nullable=False)
+    telegram_message_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    sender_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    sender_name: Mapped[str] = mapped_column(String(255), nullable=False)
+    sender_username: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    text: Mapped[str] = mapped_column(Text, nullable=False)
+    is_bot: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    replied_to_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    sent_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+    group: Mapped["Group"] = relationship(back_populates="messages")
